@@ -225,9 +225,10 @@ func copyDir(src, dst string) error {
 		srcPath := filepath.Join(src, entry.Name())
 		dstPath := filepath.Join(dst, entry.Name())
 
-		// Handle symlinks
-		if entry.Type()&os.ModeSymlink != 0 {
-			// For simplicity, we'll skip symlinks in this implementation
+		// Copy only plain files and folders. Symlinks, Windows junctions
+		// (reported as irregular since Go 1.23) and devices are skipped,
+		// so a link inside the source cannot pull in data from elsewhere.
+		if entry.Type()&os.ModeType != 0 && !entry.IsDir() {
 			continue
 		}
 

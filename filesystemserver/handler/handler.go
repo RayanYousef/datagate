@@ -5,15 +5,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/RayanYousef/datagate/internal/sandbox"
 )
 
 type FilesystemHandler struct {
-	allowedDirs []string
+	allowedDirs []string        // as configured, with a trailing separator (for display)
+	roots       []*sandbox.Root // the same folders, used for every path check
 }
 
 func NewFilesystemHandler(allowedDirs []string) (*FilesystemHandler, error) {
 	// Normalize and validate directories
 	normalized := make([]string, 0, len(allowedDirs))
+	roots := make([]*sandbox.Root, 0, len(allowedDirs))
 	for _, dir := range allowedDirs {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
@@ -39,9 +43,16 @@ func NewFilesystemHandler(allowedDirs []string) (*FilesystemHandler, error) {
 			cleanPath = cleanPath + string(filepath.Separator)
 		}
 		normalized = append(normalized, cleanPath)
+
+		root, err := sandbox.NewRoot(abs)
+		if err != nil {
+			return nil, err
+		}
+		roots = append(roots, root)
 	}
 	return &FilesystemHandler{
 		allowedDirs: normalized,
+		roots:       roots,
 	}, nil
 }
 

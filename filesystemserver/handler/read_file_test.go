@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	iofs "io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,7 +48,12 @@ func TestReadfile_Invalid(t *testing.T) {
 	result, err := handler.HandleReadFile(context.Background(), request)
 	require.NoError(t, err)
 	assert.True(t, result.IsError)
-	assert.Contains(t, fmt.Sprint(result.Content[0]), "no such file or directory")
+	// The wording differs by OS ("no such file or directory" on Linux,
+	// "cannot find the file specified" on Windows): ask the OS for its own.
+	_, statErr := os.Stat(filepath.Join(dir, "test"))
+	var pathErr *iofs.PathError
+	require.ErrorAs(t, statErr, &pathErr)
+	assert.Contains(t, fmt.Sprint(result.Content[0]), pathErr.Err.Error())
 }
 
 func TestReadfile_NoAccess(t *testing.T) {

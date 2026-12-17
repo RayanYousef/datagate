@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataGate</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --text: #1d2330; --muted: #5d6677; --line: #dfe3ea;
+    --accent: #2f5fd0; --accent-text: #fff; --accent-soft: #e6edfd; --danger: #b3261e; --ok: #1f7a3d;
+    --off: #eceef2; --off-text: #7a8191; --gh: #24292f; --gh-soft: #e9ebee;
+    --yt: #7b2fd0; --yt-soft: #f1e8fd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b1f27; --text: #e6e9ef; --muted: #9aa3b2; --line: #2c3240;
+      --accent: #6d95f5; --accent-text: #0b1020; --accent-soft: #22304f; --danger: #ff8a80; --ok: #6fd08f;
+      --off: #242832; --off-text: #7d8595; --gh: #c9d1d9; --gh-soft: #2a2f38;
+      --yt: #b98af5; --yt-soft: #2d2440;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 60px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.3px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  button { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  code { font-size: 12px; }
+
+  /* The link */
+  .link { display: flex; gap: 8px; align-items: center; }
+  .link code { flex: 1; min-width: 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .older { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  /* The main switches */
+  .switches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .switches { grid-template-columns: 1fr; } }
+  .switch-card { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 18px; transition: border-color .15s, background .15s; }
+  .switch-card.on { border-color: var(--accent); background: var(--accent-soft); }
+  .switch-card.on.gh { border-color: var(--gh); background: var(--gh-soft); }
+  .switch-card.on.yt { border-color: var(--yt); background: var(--yt-soft); }
+  .switch-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .switch-title { font-size: 17px; font-weight: 600; }
+  .switch-state { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .toggle { position: relative; width: 64px; height: 34px; border-radius: 999px; border: 0; padding: 0; background: var(--off); flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+  .toggle[aria-checked="true"] { background: var(--accent); }
+  .gh .toggle[aria-checked="true"] { background: var(--gh); }
+  .yt .toggle[aria-checked="true"] { background: var(--yt); }
+  .toggle[aria-checked="true"]::after { left: 34px; }
+  .seg { display: inline-flex; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; border-radius: 0; padding: 6px 14px; background: transparent; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .gh .seg button[aria-pressed="true"] { background: var(--gh); color: var(--card); }
+  .yt .seg button[aria-pressed="true"] { background: var(--yt); color: var(--card); }
+  .gh-status { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+  /* Folder tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .tile { position: relative; text-align: left; padding: 14px 14px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--off); color: var(--off-text); min-height: 92px; white-space: normal; display: flex; flex-direction: column; gap: 4px; transition: background .15s, border-color .15s; }
+  .tile.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .tile .name { font-size: 15px; font-weight: 600; word-break: break-word; padding-right: 22px; }
+  .tile .path { font-size: 11px; opacity: .85; word-break: break-all; }
+  .tile .state { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-top: auto; }
+  .tile .x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 0; background: transparent; color: inherit; opacity: .7; font-size: 13px; }
+  .tile .x:hover { opacity: 1; background: rgba(0,0,0,.12); }
+  .tile.add { background: transparent; border-style: dashed; color: var(--muted); align-items: center; justify-content: center; font-weight: 600; }
+  .tiles.dim .tile.on { opacity: .45; }
+  .dim-note { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--off); color: var(--muted); font-size: 13px; }
+
+  details > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+  details[open] > summary { margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .empty { color: var(--muted); padding: 8px 6px; }
+  input[type=text], input[type=password], input[type=url], textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+  .form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
+  .form.yt-form { grid-template-columns: 1fr 1fr auto auto; }
+  @media (max-width: 700px) { .form.yt-form { grid-template-columns: 1fr; } }
+  .form label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .url { display: flex; gap: 6px; align-items: center; }
+  .url .tag { font-size: 11px; color: var(--muted); width: 46px; }
+  .url code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { display: flex; gap: 6px; }
+  .status-live { color: var(--ok); } .status-ended { color: var(--muted); }
+  #msg { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; display: none; max-width: 90vw; z-index: 10; }
+  #msg.error { background: var(--danger); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>DataGate</h1>
+    <p class="sub">What your AI apps can reach on this computer. Every change applies to their next request.</p>
+  </header>
+
+  <section>
+    <h2>Your link</h2>
+    <div class="link">
+      <code id="link">…</code>
+      <button id="linkShow">Show</button>
+      <button class="primary" id="linkCopy">Copy</button>
+    </div>
+    <p class="note">Add this one address in each AI app (Claude, Gemini, ChatGPT…). It gives files, GitHub and YouTrack together, as far as the switches below allow. Anyone who has it gets in, so keep it private like a password.</p>
+    <div class="older" id="older" style="display:none">
+      <span id="olderText"></span>
+      <button id="olderOff">Turn off older links</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="danger" id="newLink">Make a new link</button>
+      <span class="note" style="margin:0">If the link leaks: every app using the old one, or signed in with it, is cut off at once.</span>
+    </div>
+  </section>
+
+  <div class="switches">
+    <div class="switch-card" id="filesCard">
+      <div class="switch-head">
+        <div><div class="switch-title">Read &amp; write files and folders</div><div class="switch-state" id="filesState"></div></div>
+        <button class="toggle" id="filesToggle" role="switch" aria-checked="false" aria-label="Files and folders"></button>
+      </div>
+      <div class="seg" role="group" aria-label="File access">
+        <button data-mode="read-only" id="filesRO">Read only</button><button data-mode="read-write" id="filesRW">Read and write</button>
+      </div>
+    </div>
+    <div class="switch-card gh" id="ghCard">
+      <div class="switch-head">
+        <div><div class="switch-title">Access GitHub</div><div class="switch-state" id="ghState"></div></div>
+        <button class="toggle" id="ghToggle" role="switch" aria-checked="false" aria-label="GitHub"></button>
+      </div>
+      <div class="seg" role="group" aria-label="GitHub access">
+        <button data-mode="read-only" id="ghRO">Read only</button><button data-mode="read-write" id="ghRW">Read and write</button>
+      </div>
+      <div class="gh-status" id="ghStatus"></div>
+    </div>
+    <div class="switch-card yt" id="ytCard">
+      <div class="switch-head">
+        <div><div class="switch-title">Access YouTrack</div><div class="switch-state" id="ytState"></div></div>
+        <button class="toggle" id="ytToggle" role="switch" aria-checked="false" aria-label="YouTrack"></button>
+      </div>
+      <div class="seg" role="group" aria-label="YouTrack access">
+        <button data-mode="read-only" id="ytRO">Read only</button><button data-mode="read-write" id="ytRW">Read and write</button>
+      </div>
+      <div class="gh-status" id="ytStatus"></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Folders</h2>
+    <p class="dim-note" id="filesOffNote" style="display:none">Files and folders are turned off, so no folder can be reached right now.</p>
+    <div class="tiles" id="tiles"></div>
+    <p class="note">Click a folder to turn it on or off. Colored means AI apps can reach it; gray means they can't. Folders inside a folder that is on can be reached too.</p>
+  </section>
+
+  <section id="ghSection" style="display:none">
+    <details id="ghDetails">
+      <summary>GitHub token</summary>
+      <div class="form">
+        <div><label for="ghToken">GitHub token (fine-grained, limited to the repositories you choose)</label><input type="password" id="ghToken" autocomplete="off" placeholder="github_pat_…"></div>
+        <div><button class="primary" id="ghSave">Save token</button></div>
+        <div><button class="danger" id="ghClear">Remove token</button></div>
+      </div>
+      <p class="note">The token stays on this computer, encrypted for your Windows user, and is never shown again or sent to apps. GitHub's own server (github-mcp-server.exe) must sit next to DataGate.exe.</p>
+    </details>
+  </section>
+
+  <section id="ytSection" style="display:none">
+    <details id="ytDetails">
+      <summary>YouTrack address and token</summary>
+      <div class="form yt-form">
+        <div><label for="ytUrl">YouTrack address</label><input type="url" id="ytUrl" autocomplete="off" placeholder="https://youtrack.example.com"></div>
+        <div><label for="ytToken">Permanent token (Profile, Account Security, New token)</label><input type="password" id="ytToken" autocomplete="off" placeholder="perm-…"></div>
+        <div><button class="primary" id="ytSave">Save</button></div>
+        <div><button class="danger" id="ytClear">Remove</button></div>
+      </div>
+      <p class="note">DataGate checks the token with YouTrack before saving it. It stays on this computer, encrypted for your Windows user, and is never shown again or sent to apps. AI apps act in YouTrack as the token's user. Works with YouTrack Cloud and Server, including versions older than 2025.3.</p>
+    </details>
+  </section>
+
+  <section id="oauthSection" style="display:none">
+    <details>
+      <summary>Apps that sign in (Gemini)</summary>
+      <div class="url"><span class="tag">Address</span><code id="oauthLink"></code><button id="oauthCopy">Copy</button></div>
+      <p class="note">Some apps, like Gemini, want an address without the secret part and a sign-in. Give them the address above. When the app connects, a page opens in your browser: paste your link there and press Allow. The switches above then apply to that app too.</p>
+      <h3 style="font-size:14px;margin:16px 0 6px">Make a client ID and secret</h3>
+      <div class="form" style="grid-template-columns: 1fr 2fr auto">
+        <div><label for="oaName">Name (for you)</label><input type="text" id="oaName" placeholder="e.g. Gemini"></div>
+        <div><label for="oaRedirect">Redirect URI (from the app's "Copy redirect URI"; one per line)</label>
+          <textarea id="oaRedirect" rows="2" spellcheck="false" placeholder="https://oauth-redirect.googleusercontent.com/r/…" style="font-size:12px"></textarea></div>
+        <div><button class="primary" id="oaCreate">Make client ID and secret</button></div>
+      </div>
+      <div id="oaMade" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--accent);border-radius:8px">
+        <p style="margin:0 0 6px"><b>Copy these into the app now.</b> The secret is shown only this once; if you lose it, remove the app below and make a new one.</p>
+        <div id="oaMadeVals"></div>
+        <div style="margin-top:8px"><button id="oaMadeDone">I copied them, hide</button></div>
+      </div>
+      <table style="margin-top:12px">
+        <thead><tr><th>App</th><th>Sent back to</th><th>Link</th><th>Signed in</th><th>Last used</th><th>Sign-in ends</th><th></th></tr></thead>
+        <tbody id="oauthApps"></tbody>
+      </table>
+    </details>
+  </section>
+
+  <section>
+    <details id="sessionsDetails">
+      <summary>Connected apps</summary>
+      <table>
+        <thead><tr><th>App</th><th>Link</th><th>From</th><th>Started</th><th>Last request</th><th>Requests</th><th>Status</th></tr></thead>
+        <tbody id="sessions"></tbody>
+      </table>
+      <p class="note">Updates every 3 seconds. Settings file: <code id="configPath">…</code></p>
+    </details>
+  </section>
+</main>
+<div id="msg"></div>
+
+<script>
+"use strict";
+let state = null;
+let showLink = false;
+let busy = 0;     // saves and folder pickers in progress; the switches are not redrawn meanwhile
+const MODE_KEY = "datagate.lastMode.";
+
+function el(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children) if (c !== null && c !== undefined) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+
+function toast(text, isError) {
+  const m = document.getElementById("msg");
+  m.textContent = text;
+  m.className = isError ? "error" : "";
+  m.style.display = "block";
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { m.style.display = "none"; }, isError ? 6000 : 2500);
+}
+
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    let text = r.statusText;
+    try { text = (await r.json()).error || text; } catch (_) {}
+    const err = new Error(text);
+    err.status = r.status;
+    throw err;
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); toast((what || "Link") + " copied"); }
+  catch (_) { window.prompt("Copy this:", text); }
+}
+
+function when(t) {
+  if (!t || t.startsWith("0001")) return "";
+  const d = new Date(t), s = Math.round((Date.now() - d) / 1000);
+  if (s < 60) return s + " s ago";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  return d.toLocaleString();
+}
+
+function folderName(p) {
+  const parts = p.split(/[\\/]+/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : p;
+}
+
+function rememberMode(which, mode) { try { localStorage.setItem(MODE_KEY + which, mode); } catch (_) {} }
+function lastMode(which) {
+  try { const m = localStorage.getItem(MODE_KEY + which); if (m === "read-only" || m === "read-write") return m; } catch (_) {}
+  return "read-only";
+}
+
+// saveGate saves the switches and folders. The page changes at once and
+// goes back if the server refuses.
+async function saveGate(next, okText) {
+  const before = state.gate;
+  state.gate = next;
+  renderGate();
+  busy++;
+  try {
+    state.gate = await api("PUT", "/api/gate", next);
+    if (okText) toast(okText);
+  } catch (e) {
+    state.gate = before;
+    toast(e.message, true);
+  } finally {
+    busy--;
+    renderGate();
+  }
+}
+
+function gateCopy() {
+  return { files: state.gate.files || "", github: state.gate.github || "", youtrack: state.gate.youtrack || "", folders: (state.gate.folders || []).map(f => ({ path: f.path, on: !!f.on })) };
+}
+
+// --- The link ---
+function renderLink() {
+  const code = document.getElementById("link");
+  const link = state.link || "";
+  if (!link) { code.textContent = "No link. Press Make a new link."; return; }
+  const i = link.lastIndexOf("/");
+  code.textContent = showLink ? link : link.slice(0, i + 1) + "•".repeat(12);
+  code.title = showLink ? link : "Press Show to see the whole link";
+  document.getElementById("linkShow").textContent = showLink ? "Hide" : "Show";
+  const older = document.getElementById("older");
+  if (state.olderLinks > 0) {
+    older.style.display = "";
+    document.getElementById("olderText").textContent = state.olderLinks === 1
+      ? "1 older link from before DataGate still works. Turn it off once every app uses the link above."
+      : state.olderLinks + " older links from before DataGate still work. Turn them off once every app uses the link above.";
+  } else older.style.display = "none";
+}
+document.getElementById("linkShow").addEventListener("click", () => { showLink = !showLink; renderLink(); });
+document.getElementById("linkCopy").addEventListener("click", () => { if (state && state.link) copy(state.link); });
+document.getElementById("olderOff").addEventListener("click", async () => {
+  if (!confirm("Turn off the older links? Apps still using one of them lose access at once.")) return;
+  try { await api("DELETE", "/api/link/older"); toast("Older links turned off"); await refresh(); }
+  catch (e) { toast(e.message, true); }
+});
+document.getElementById("newLink").addEventListener("click", async () => {
+  if (!confirm("Make a new link? Every app using the current link, or signed in with it, is cut off at once, and you'll have to add the new link in each app.")) return;
+  try {
+    const r = await api("POST", "/api/link", {});
+    await refresh();
+    await copy(r.link, "New link");
+  } catch (e) { toast(e.message, true); }
+});
+
+// --- The switches ---
+// which: the gate field ("files", "github", "youtrack"); id: the element prefix.
+const SWITCHES = {
+  files: { id: "files", name: "Files and folders " },
+  github: { id: "gh", name: "GitHub " },
+  youtrack: { id: "yt", name: "YouTrack " },
+};
+function renderSwitch(which) {
+  const g = state.gate, id = SWITCHES[which].id;
+  const mode = g[which];
+  const on = mode === "read-only" || mode === "read-write";
+  const card = document.getElementById(id + "Card");
+  const toggle = document.getElementById(id + "Toggle");
+  const ro = document.getElementById(id + "RO");
+  const rw = document.getElementById(id + "RW");
+  const label = document.getElementById(id + "State");
+  card.classList.toggle("on", on);
+  toggle.setAttribute("aria-checked", on ? "true" : "false");
+  const shown = on ? mode : lastMode(which);
+  ro.setAttribute("aria-pressed", shown === "read-only" ? "true" : "false");
+  rw.setAttribute("aria-pressed", shown === "read-write" ? "true" : "false");
+  ro.disabled = rw.disabled = !on;
+  if (which === "files") {
+    const n = (g.folders || []).filter(f => f.on).length;
+    label.textContent = !on ? "Off: AI apps can't reach any file"
+      : (mode === "read-write" ? "On: can read and change files" : "On: can read files, not change them") + " in " + n + (n === 1 ? " folder" : " folders");
+  } else if (which === "github") {
+    label.textContent = !on ? "Off: AI apps can't use GitHub"
+      : mode === "read-write" ? "On: can read and change repositories" : "On: can read repositories, not change them";
+  } else {
+    label.textContent = !on ? "Off: AI apps can't use YouTrack"
+      : mode === "read-write" ? "On: can read and change issues" : "On: can read issues, not change them";
+  }
+}
+
+function setupSwitch(which) {
+  const id = SWITCHES[which].id;
+  const toggle = document.getElementById(id + "Toggle");
+  toggle.addEventListener("click", () => {
+    const next = gateCopy();
+    const on = next[which] === "read-only" || next[which] === "read-write";
+    next[which] = on ? "" : lastMode(which);
+    saveGate(next, SWITCHES[which].name + (on ? "turned off" : "turned on"));
+  });
+  for (const b of [document.getElementById(id + "RO"), document.getElementById(id + "RW")]) {
+    b.addEventListener("click", () => {
+      const mode = b.dataset.mode;
+      rememberMode(which, mode);
+      const next = gateCopy();
+      if (next[which] === mode) return;
+      next[which] = mode;
+      saveGate(next, mode === "read-write" ? "Read and write" : "Read only");
+    });
+  }
+}
+setupSwitch("files");
+setupSwitch("github");
+setupSwitch("youtrack");
+
+// --- Folder tiles ---
+async function pickFolder(start) {
+  busy++;
+  try {
+    const r = await api("POST", "/api/pick-folder", { start: start || "" });
+    return r.cancelled ? "" : r.path;
+  } catch (e) {
+    if (e.status === 501) {
+      // No folder picker here (not Windows): type the path.
+      const p = window.prompt("Folder to add (full path):", start || "");
+      return p ? p.trim() : "";
+    }
+    toast(e.message, true);
+    return "";
+  } finally { busy--; }
+}
+
+function renderTiles() {
+  const g = state.gate;
+  const box = document.getElementById("tiles");
+  const filesOn = g.files === "read-only" || g.files === "read-write";
+  document.getElementById("filesOffNote").style.display = filesOn ? "none" : "";
+  box.classList.toggle("dim", !filesOn);
+  box.replaceChildren();
+  (g.folders || []).forEach((f, i) => {
+    const remove = el("button", { class: "x", title: "Remove this folder from the list", "aria-label": "Remove " + f.path }, "✕");
+    remove.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!confirm("Remove " + f.path + " from the list? AI apps can no longer reach it. The folder itself is not touched.")) return;
+      const next = gateCopy();
+      next.folders.splice(i, 1);
+      saveGate(next, "Folder removed");
+    });
+    const tile = el("button", { class: "tile" + (f.on ? " on" : ""), role: "switch", "aria-checked": f.on ? "true" : "false", title: f.path },
+      el("span", { class: "name" }, folderName(f.path)),
+      el("span", { class: "path" }, f.path),
+      el("span", { class: "state" }, f.on ? "On" : "Off"),
+      remove);
+    tile.addEventListener("click", () => {
+      const next = gateCopy();
+      next.folders[i].on = !next.folders[i].on;
+      saveGate(next, folderName(f.path) + (next.folders[i].on ? " turned on" : " turned off"));
+    });
+    box.append(tile);
+  });
+  const add = el("button", { class: "tile add", title: "Add a folder with the Windows folder picker" }, "+ Add folder");
+  add.addEventListener("click", async () => {
+    add.disabled = true;
+    const last = (g.folders || []).length ? g.folders[g.folders.length - 1].path : "";
+    const p = await pickFolder(last);
+    add.disabled = false;
+    if (!p) return;
+    const next = gateCopy();
+    const lower = p.toLowerCase();
+    const found = next.folders.find(f => f.path.toLowerCase() === lower);
+    if (found) { found.on = true; } else { next.folders.push({ path: p, on: true }); }
+    saveGate(next, folderName(p) + " added and turned on");
+  });
+  box.append(add);
+}
+
+function renderGate() {
+  renderSwitch("files");
+  renderSwitch("github");
+  renderSwitch("youtrack");
+  renderTiles();
+}
+
+// --- GitHub token ---
+function renderGitHub() {
+  const sec = document.getElementById("ghSection");
+  const status = document.getElementById("ghStatus");
+  if (!state.github) { sec.style.display = "none"; status.textContent = "GitHub support is not built in."; return; }
+  sec.style.display = "";
+  const g = state.github, parts = [];
+  if (!g.serverFound) parts.push("github-mcp-server.exe was not found next to DataGate.exe.");
+  if (!g.tokenSet) parts.push("No GitHub token is saved yet (see GitHub token below).");
+  else parts.push("Signed in" + (g.login ? " as " + g.login : "") + ".");
+  if (g.tools) parts.push(g.tools + " GitHub tools ready.");
+  if (g.error) parts.push("Problem: " + g.error);
+  status.textContent = parts.join(" ");
+  document.getElementById("ghClear").disabled = !g.tokenSet;
+  if (!g.tokenSet && !renderGitHub.opened) { document.getElementById("ghDetails").open = true; renderGitHub.opened = true; }
+}
+document.getElementById("ghSave").addEventListener("click", async () => {
+  const t = document.getElementById("ghToken");
+  if (!t.value.trim()) { toast("Paste a token first", true); return; }
+  try {
+    await api("PUT", "/api/github/token", { token: t.value.trim() });
+    t.value = "";
+    toast("Token checked with GitHub and saved");
+    await refresh();
+  } catch (e) { toast(e.message, true); }
+});
+document.getElementById("ghClear").addEventListener("click", async () => {
+  if (!confirm("Remove the GitHub token? All GitHub access stops at once.")) return;
+  try { await api("DELETE", "/api/github/token"); toast("Token removed"); await refresh(); }
+  catch (e) { toast(e.message, true); }
+});
+
+// --- YouTrack address and token ---
+function renderYouTrack() {
+  const sec = document.getElementById("ytSection");
+  const status = document.getElementById("ytStatus");
+  if (!state.youtrack) { sec.style.display = "none"; status.textContent = "YouTrack support is not built in."; return; }
+  sec.style.display = "";
+  const y = state.youtrack, parts = [];
+  if (!y.configured) parts.push("No YouTrack address and token are saved yet (see YouTrack below).");
+  else parts.push("Signed in" + (y.login ? " as " + y.login : "") + (y.url ? " at " + y.url : "") + ".");
+  if (y.error) parts.push("Problem: " + y.error);
+  status.textContent = parts.join(" ");
+  document.getElementById("ytClear").disabled = !y.configured;
+  const u = document.getElementById("ytUrl");
+  if (y.url && !u.value && document.activeElement !== u) u.value = y.url;
+  if (!y.configured && !renderYouTrack.opened) { document.getElementById("ytDetails").open = true; renderYouTrack.opened = true; }
+}
+document.getElementById("ytSave").addEventListener("click", async () => {
+  const u = document.getElementById("ytUrl"), t = document.getElementById("ytToken");
+  if (!u.value.trim()) { toast("Type your YouTrack address first", true); return; }
+  if (!t.value.trim()) { toast("Paste a token first", true); return; }
+  try {
+    const st = await api("PUT", "/api/youtrack", { url: u.value.trim(), token: t.value.trim() });
+    t.value = "";
+    toast("Checked with YouTrack and saved" + (st.login ? ": signed in as " + st.login : ""));
+    await refresh();
+  } catch (e) { toast(e.message, true); }
+});
+document.getElementById("ytClear").addEventListener("click", async () => {
+  if (!confirm("Remove the YouTrack address and token? All YouTrack access stops at once.")) return;
+  try { await api("DELETE", "/api/youtrack"); toast("YouTrack removed"); document.getElementById("ytUrl").value = ""; await refresh(); }
+  catch (e) { toast(e.message, true); }
+});
+
+// --- Apps that sign in ---
+function renderOAuth() {
+  const sec = document.getElementById("oauthSection");
+  if (!state.oauth) { sec.style.display = "none"; return; }
+  sec.style.display = "";
+  document.getElementById("oauthLink").textContent = state.oauthLink;
+  const body = document.getElementById("oauthApps");
+  body.replaceChildren();
+  const apps = state.oauthApps || [];
+  if (!apps.length) {
+    body.append(el("tr", {}, el("td", { colspan: 7, class: "empty" }, "No app has signed in, and no client ID has been made.")));
+    return;
+  }
+  for (const a of apps) {
+    const removeApp = el("button", { class: "danger", onclick: async () => {
+      if (!confirm("Remove " + a.name + "? Its client ID stops working and all its sign-ins end at once.")) return;
+      try { await api("DELETE", "/api/oauth/apps/" + encodeURIComponent(a.id)); toast("Removed"); await refresh(); }
+      catch (e) { toast(e.message, true); }
+    } }, "Remove app");
+    const appCell = el("td", {}, a.name, a.manual ? el("div", { class: "muted", style: "font-size:11px" }, "Client ID: " + a.id) : null);
+    if (!a.grants.length) {
+      body.append(el("tr", {}, appCell,
+        el("td", { class: "muted" }, (a.redirectHosts || []).join(", ")),
+        el("td", { class: "muted", colspan: 4 }, "Not signed in yet"),
+        el("td", {}, el("div", { class: "actions" }, removeApp))));
+      continue;
+    }
+    a.grants.forEach((g, i) => {
+      const revoke = el("button", { class: "danger", onclick: async () => {
+        if (!confirm("Sign out " + a.name + "? It loses access at once and has to sign in again.")) return;
+        try { await api("DELETE", "/api/oauth/grants/" + encodeURIComponent(g.id)); toast("Signed out"); await refresh(); }
+        catch (e) { toast(e.message, true); }
+      } }, "Revoke");
+      body.append(el("tr", {},
+        i === 0 ? appCell : el("td", {}),
+        el("td", { class: "muted" }, i === 0 ? (a.redirectHosts || []).join(", ") : ""),
+        el("td", {}, g.keyFound ? g.keyLabel : el("span", { class: "muted" }, "replaced link")),
+        el("td", {}, when(g.created)),
+        el("td", {}, when(g.lastUsed)),
+        el("td", {}, new Date(g.expires).toLocaleDateString()),
+        el("td", {}, el("div", { class: "actions" }, revoke, i === 0 && a.manual ? removeApp : null))));
+    });
+  }
+}
+document.getElementById("oauthCopy").addEventListener("click", () => copy(state.oauthLink, "Address"));
+document.getElementById("oaCreate").addEventListener("click", async () => {
+  const name = document.getElementById("oaName").value.trim();
+  const redirectUris = document.getElementById("oaRedirect").value.split(/\s+/).filter(Boolean);
+  try {
+    const r = await api("POST", "/api/oauth/apps", { name, redirectUris });
+    const vals = document.getElementById("oaMadeVals");
+    vals.replaceChildren(
+      el("div", { class: "url" }, el("span", { class: "tag" }, "ID"), el("code", { title: r.clientId }, r.clientId),
+        el("button", { onclick: () => copy(r.clientId, "Client ID") }, "Copy")),
+      el("div", { class: "url" }, el("span", { class: "tag" }, "Secret"), el("code", { title: r.clientSecret }, r.clientSecret),
+        el("button", { onclick: () => copy(r.clientSecret, "Secret") }, "Copy")));
+    document.getElementById("oaMade").style.display = "";
+    document.getElementById("oaName").value = "";
+    document.getElementById("oaRedirect").value = "";
+    await refresh();
+  } catch (e) { toast(e.message, true); }
+});
+document.getElementById("oaMadeDone").addEventListener("click", () => {
+  document.getElementById("oaMade").style.display = "none";
+  document.getElementById("oaMadeVals").replaceChildren();
+});
+
+// --- Connected apps ---
+function renderSessions() {
+  const body = document.getElementById("sessions");
+  body.replaceChildren();
+  if (!state.sessions.length) {
+    body.append(el("tr", {}, el("td", { colspan: 7, class: "empty" }, "No app has connected yet.")));
+    return;
+  }
+  for (const s of state.sessions) {
+    const app = [s.clientName, s.clientVersion].filter(Boolean).join(" ") || el("span", { class: "muted", title: s.userAgent }, "unknown");
+    body.append(el("tr", {},
+      el("td", {}, app),
+      el("td", {}, s.link === "this" ? "Your link" : el("span", { class: "muted" }, "Older link")),
+      el("td", {}, s.remoteAddr),
+      el("td", {}, when(s.started)),
+      el("td", {}, when(s.lastSeen)),
+      el("td", {}, s.requests),
+      el("td", {}, s.ended ? el("span", { class: "status-ended" }, "Closed") : el("span", { class: "status-live" }, "Open"))));
+  }
+}
+
+async function refresh() {
+  let next;
+  try { next = await api("GET", "/api/state"); }
+  catch (e) { toast("Cannot reach DataGate: " + e.message, true); return; }
+  const gate = state && busy > 0 ? state.gate : next.gate;
+  state = next;
+  state.gate = gate;
+  document.getElementById("configPath").textContent = state.configPath;
+  renderLink();
+  if (busy === 0) renderGate();
+  renderGitHub();
+  renderYouTrack();
+  renderOAuth();
+  renderSessions();
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
