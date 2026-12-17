@@ -13,7 +13,7 @@ import (
 
 func TestHandleListDirectory(t *testing.T) {
 	// Setup a temporary directory for the test
-	tmpDir := t.TempDir()
+	tmpDir := realTempDir(t)
 
 	// Create a handler with the temp dir as an allowed path
 	allowedDirs := resolveAllowedDirs(t, tmpDir)

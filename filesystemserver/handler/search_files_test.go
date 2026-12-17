@@ -21,7 +21,7 @@ func TestSearchFiles_Pattern(t *testing.T) {
 	// - test.h
 	// - test.c
 
-	dir := t.TempDir()
+	dir := realTempDir(t)
 	test_h := filepath.Join(dir, "test.h")
 	err := os.WriteFile(test_h, []byte("foo"), 0644)
 	require.NoError(t, err)
