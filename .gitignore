@@ -7,3 +7,27 @@ CLAUDE.md
 
 # go build artifact
 mcp-filesystem-server
+
+# client keys are secrets; never commit them
+sessions.json
+.sessions-*.json.tmp
+*.exe
+logs/
+
+# GitHub token (encrypted, but still a secret) and GitHub's server download
+github-token.dat
+.github-token-*.tmp
+github-mcp-server/
+github-mcp-server.exe
+
+# OAuth sign-ins (hashes only, but still private)
+oauth.json
+.oauth-*.json.tmp
+
+# YouTrack address and token (encrypted, but still a secret)
+youtrack.dat
+.youtrack.dat-*.tmp
+.github-token.dat-*.tmp
+
+# your own ngrok domain, read by start.cmd
+ngrok-domain.txt

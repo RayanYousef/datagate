@@ -5,7 +5,7 @@ before:
     - go mod tidy
 
 builds:
-  - id: mcp-filesystem-server
+  - id: datagate
     env:
       - CGO_ENABLED=0
     goos:
@@ -16,8 +16,8 @@ builds:
       - amd64
       - arm64
     ldflags:
-      - -s -w -X github.com/mark3labs/mcp-filesystem-server/filesystemserver.Version={{.Version}}
-    binary: mcp-filesystem-server
+      - -s -w -X github.com/RayanYousef/datagate/filesystemserver.Version={{.Version}}
+    binary: DataGate
     main: .
 
 archives:
@@ -33,6 +33,10 @@ archives:
     files:
       - README.md
       - LICENSE*
+      - start.cmd
+      - stop.cmd
+      - get-github-server.ps1
+      - setup-guide/*
 
 checksum:
   name_template: 'checksums.txt'
@@ -53,8 +57,8 @@ changelog:
 
 release:
   github:
-    owner: mark3labs
-    name: mcp-filesystem-server
+    owner: RayanYousef
+    name: datagate
   draft: false
   prerelease: auto
   name_template: "{{ .Tag }}"

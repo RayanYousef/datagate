@@ -1,88 +1,42 @@
 package handler
 
 import (
-	"fmt"
+	"errors"
 	"mime"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/gabriel-vasile/mimetype"
+	"github.com/RayanYousef/datagate/internal/sandbox"
 )
 
-// isPathInAllowedDirs checks if a path is within any of the allowed directories
+// isPathInAllowedDirs reports whether path resolves to a place inside one of
+// the allowed directories (links followed).
 func (fs *FilesystemHandler) isPathInAllowedDirs(path string) bool {
-	// Ensure path is absolute and clean
-	absPath, err := filepath.Abs(path)
-	if err != nil {
-		return false
-	}
-
-	// Add trailing separator to ensure we're checking a directory or a file within a directory
-	// and not a prefix match (e.g., /tmp/foo should not match /tmp/foobar)
-	if !strings.HasSuffix(absPath, string(filepath.Separator)) {
-		// If it's a file, we need to check its directory
-		if info, err := os.Stat(absPath); err == nil && !info.IsDir() {
-			absPath = filepath.Dir(absPath) + string(filepath.Separator)
-		} else {
-			absPath = absPath + string(filepath.Separator)
-		}
-	}
-
-	// Check if the path is within any of the allowed directories
-	for _, dir := range fs.allowedDirs {
-		if strings.HasPrefix(absPath, dir) {
-			return true
-		}
-	}
-	return false
+	_, err := fs.validatePath(path)
+	return err == nil
 }
 
+// validatePath returns the real path that requestedPath points to, if that
+// is inside one of the allowed directories. Symlinks, Windows junctions and
+// ".." are resolved first, so the returned path is the one to open. Relative
+// paths start at the first allowed directory.
 func (fs *FilesystemHandler) validatePath(requestedPath string) (string, error) {
-	// Always convert to absolute path first
-	abs, err := filepath.Abs(requestedPath)
-	if err != nil {
-		return "", fmt.Errorf("invalid path: %w", err)
-	}
-
-	// Check if path is within allowed directories
-	if !fs.isPathInAllowedDirs(abs) {
-		return "", fmt.Errorf(
-			"access denied - path outside allowed directories: %s",
-			abs,
-		)
-	}
-
-	// Handle symlinks
-	realPath, err := filepath.EvalSymlinks(abs)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return "", err
+	var firstErr error
+	for _, root := range fs.roots {
+		p, err := root.Resolve(requestedPath)
+		if err == nil {
+			return p, nil
 		}
-		// For new files, check parent directory
-		parent := filepath.Dir(abs)
-		realParent, err := filepath.EvalSymlinks(parent)
-		if err != nil {
-			return "", fmt.Errorf("parent directory does not exist: %s", parent)
+		if firstErr == nil || !errors.Is(err, sandbox.ErrOutside) {
+			firstErr = err
 		}
-
-		if !fs.isPathInAllowedDirs(realParent) {
-			return "", fmt.Errorf(
-				"access denied - parent directory outside allowed directories",
-			)
-		}
-		return abs, nil
 	}
-
-	// Check if the real path (after resolving symlinks) is still within allowed directories
-	if !fs.isPathInAllowedDirs(realPath) {
-		return "", fmt.Errorf(
-			"access denied - symlink target outside allowed directories",
-		)
+	if firstErr == nil {
+		firstErr = sandbox.ErrOutside
 	}
-
-	return realPath, nil
+	return "", firstErr
 }
 
 // detectMimeType tries to determine the MIME type of a file

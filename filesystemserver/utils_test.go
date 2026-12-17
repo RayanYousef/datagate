@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mark3labs/mcp-filesystem-server/filesystemserver"
+	"github.com/RayanYousef/datagate/filesystemserver"
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -32,7 +32,7 @@ func startTestClient(t *testing.T, fss *server.MCPServer) client.MCPClient {
 	}
 	result, err := mcpClient.Initialize(context.Background(), initRequest)
 	require.NoError(t, err)
-	assert.Equal(t, "secure-filesystem-server", result.ServerInfo.Name)
+	assert.Equal(t, "DataGate: your PC files and GitHub", result.ServerInfo.Name)
 	assert.Equal(t, filesystemserver.Version, result.ServerInfo.Version)
 
 	return mcpClient
